@@ -72,6 +72,10 @@ directamente desde el navegador.
 | `RATE_LIMIT_PER_MINUTE` | `30` | Peticiones a la API por minuto y por IP. |
 | `ALLOWED_ORIGIN` | `*` | Origen permitido en CORS (pon tu dominio para restringirlo). |
 
+## Versión para Google Apps Script
+
+En [`apps-script/`](apps-script/) hay una versión equivalente para publicar como aplicación web de Google Apps Script, sin servidor propio. Las instrucciones están en su README.
+
 ## Desplegar
 
 GitHub Pages solo sirve archivos estáticos, así que este servidor hay que alojarlo en un servicio que

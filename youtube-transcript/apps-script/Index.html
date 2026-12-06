@@ -1,0 +1,255 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <base target="_top">
+  <style>
+    :root { --fondo: #f5f5f0; --tarjeta: #fff; --texto: #333; --suave: #777; --borde: #ddd; --acento: #2a7a4b; --acento-claro: #e6f2ea; --error: #b23a3a; }
+    * { box-sizing: border-box; }
+    body { font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; background: var(--fondo); color: var(--texto); margin: 0; padding: 32px 16px; line-height: 1.5; }
+    header { text-align: center; margin-bottom: 28px; }
+    header h1 { margin: 0 0 8px; font-size: 2rem; }
+    header p { margin: 0; color: var(--suave); }
+    main { max-width: 900px; margin: 0 auto; }
+    .tarjeta { background: var(--tarjeta); border-radius: 12px; padding: 24px; box-shadow: 0 2px 8px rgba(0,0,0,.08); margin-bottom: 24px; }
+    .buscador { display: flex; flex-wrap: wrap; gap: 8px; }
+    .buscador input { flex: 1 1 300px; min-width: 0; }
+    input, select, button { font: inherit; padding: 10px 12px; border-radius: 8px; border: 1px solid #ccc; background: #fff; color: var(--texto); }
+    button { background: var(--acento); border-color: var(--acento); color: #fff; cursor: pointer; }
+    button.secundario, a.boton { background: #fff; color: var(--acento); border: 1px solid var(--acento); border-radius: 8px; padding: 10px 12px; text-decoration: none; display: inline-block; }
+    button:disabled { opacity: .6; cursor: wait; }
+    .opciones { display: flex; flex-wrap: wrap; gap: 12px 20px; align-items: center; margin-top: 12px; color: var(--suave); font-size: .95rem; }
+    .opciones label { display: inline-flex; align-items: center; gap: 6px; }
+    #mensaje { margin: 16px 0 0; color: var(--suave); }
+    #mensaje.error { color: var(--error); }
+    #resultado { display: none; }
+    #resultado.visible { display: block; }
+    .cabecera-video { display: flex; flex-wrap: wrap; gap: 16px; align-items: flex-start; }
+    .reproductor { flex: 1 1 320px; aspect-ratio: 16/9; border-radius: 8px; overflow: hidden; background: #000; }
+    .reproductor iframe { width: 100%; height: 100%; border: 0; }
+    .datos { flex: 1 1 260px; }
+    .datos h2 { margin: 0 0 4px; font-size: 1.3rem; }
+    .datos p { margin: 0 0 8px; color: var(--suave); }
+    .etiqueta { display: inline-block; background: var(--acento-claro); color: var(--acento); border-radius: 999px; padding: 2px 10px; font-size: .8rem; margin: 2px 4px 2px 0; }
+    .herramientas { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin: 20px 0 12px; }
+    .herramientas input[type="search"] { flex: 1 1 200px; min-width: 0; }
+    .grupo { display: flex; gap: 8px; flex-wrap: wrap; }
+    #transcripcion { max-height: 60vh; overflow-y: auto; border: 1px solid var(--borde); border-radius: 8px; padding: 8px 12px; }
+    .linea { display: flex; gap: 12px; padding: 6px 4px; border-radius: 6px; cursor: pointer; }
+    .linea:hover, .linea.activa { background: var(--acento-claro); }
+    .linea.oculta { display: none; }
+    .linea time { flex: 0 0 auto; color: var(--acento); font-variant-numeric: tabular-nums; font-size: .9rem; padding-top: 2px; min-width: 3.5em; }
+    .linea.sin-tiempo time { display: none; }
+    mark { background: #ffe58a; border-radius: 3px; padding: 0 1px; }
+    #parrafo { white-space: pre-wrap; display: none; }
+    .modo-parrafo #parrafo { display: block; }
+    .modo-parrafo #lineas { display: none; }
+    details { margin-top: 24px; color: var(--suave); font-size: .9rem; }
+    details code { display: block; background: #f0f0ea; padding: 10px 12px; border-radius: 8px; overflow-x: auto; margin: 8px 0; color: var(--texto); word-break: break-all; }
+    footer { text-align: center; margin-top: 48px; color: #999; font-size: .85rem; }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>Transcriptor de YouTube</h1>
+    <p>Pega el enlace de un vídeo y obtén su transcripción. Copia, busca y descarga en TXT, SRT o VTT.</p>
+  </header>
+
+  <main>
+    <section class="tarjeta">
+      <form id="formulario" class="buscador">
+        <input id="url" type="url" inputmode="url" placeholder="https://www.youtube.com/watch?v=..." required autofocus>
+        <button id="boton" type="submit">Transcribir</button>
+      </form>
+      <div class="opciones">
+        <label>Idioma preferido
+          <select id="idioma">
+            <option value="">Automático</option>
+            <option value="es">Español</option>
+            <option value="en">Inglés</option>
+            <option value="fr">Francés</option>
+            <option value="de">Alemán</option>
+            <option value="it">Italiano</option>
+            <option value="pt">Portugués</option>
+            <option value="ca">Catalán</option>
+          </select>
+        </label>
+        <label><input id="tiempos" type="checkbox" checked> Mostrar tiempos</label>
+        <label><input id="parrafos" type="checkbox"> Ver como texto corrido</label>
+      </div>
+      <p id="mensaje"></p>
+    </section>
+
+    <section id="resultado" class="tarjeta">
+      <div class="cabecera-video">
+        <div class="reproductor"><iframe id="video" title="Vídeo" allow="autoplay; encrypted-media" allowfullscreen></iframe></div>
+        <div class="datos">
+          <h2 id="titulo"></h2>
+          <p id="autor"></p>
+          <div id="etiquetas"></div>
+          <p id="otros-idiomas"></p>
+        </div>
+      </div>
+      <div class="herramientas">
+        <input id="buscar" type="search" placeholder="Buscar en la transcripción...">
+        <div class="grupo">
+          <button id="copiar" class="secundario" type="button">Copiar</button>
+          <a id="txt" class="boton" target="_blank" href="#">TXT</a>
+          <a id="srt" class="boton" target="_blank" href="#">SRT</a>
+          <a id="vtt" class="boton" target="_blank" href="#">VTT</a>
+        </div>
+      </div>
+      <div id="transcripcion">
+        <div id="lineas"></div>
+        <p id="parrafo"></p>
+      </div>
+    </section>
+
+    <details>
+      <summary>Usar como API desde otra web o programa</summary>
+      <p>La misma URL de esta aplicación sirve de API. Ejemplo:</p>
+      <code id="ejemplo-api"></code>
+      <p>Parámetros: <strong>url</strong> (enlace o ID), <strong>lang</strong> (p. ej. <em>es,en</em>), <strong>format</strong> (json, text, srt, vtt), <strong>timestamps=1</strong>, <strong>download=1</strong>. Con <strong>action=languages</strong> lista los idiomas disponibles.</p>
+    </details>
+  </main>
+
+  <footer>Los subtítulos los proporciona YouTube; este servicio solo los reordena para que puedas leerlos.</footer>
+
+  <script>
+    // La URL pública de la aplicación la rellena Apps Script al servir la página.
+    var URL_APP = "<?= urlApp ?>";
+
+    var $ = function (id) { return document.getElementById(id); };
+    var datos = null;
+
+    $("ejemplo-api").textContent = URL_APP + "?url=https://youtu.be/VIDEO_ID&lang=es&format=text";
+
+    $("formulario").addEventListener("submit", function (e) {
+      e.preventDefault();
+      obtenerTranscripcion();
+    });
+
+    function avisar(texto, esError) {
+      $("mensaje").textContent = texto;
+      $("mensaje").className = esError ? "error" : "";
+    }
+
+    function dosCifras(n) { return String(n).length < 2 ? "0" + n : String(n); }
+    function formatearTiempo(seg) {
+      var t = Math.max(0, Math.floor(seg)), h = Math.floor(t / 3600), m = Math.floor((t % 3600) / 60), s = t % 60;
+      return h ? h + ":" + dosCifras(m) + ":" + dosCifras(s) : m + ":" + dosCifras(s);
+    }
+
+    function escapar(texto) {
+      return String(texto).replace(/[&<>"']/g, function (c) {
+        return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c];
+      });
+    }
+
+    function obtenerTranscripcion() {
+      var url = $("url").value.trim();
+      if (!url) return;
+      $("boton").disabled = true;
+      avisar("Obteniendo la transcripción...");
+      $("resultado").classList.remove("visible");
+
+      google.script.run
+        .withSuccessHandler(function (json) {
+          datos = json;
+          pintarResultado();
+          avisar(json.segments.length + " fragmentos.");
+          $("boton").disabled = false;
+        })
+        .withFailureHandler(function (err) {
+          avisar((err && err.message) || "No se pudo obtener la transcripción.", true);
+          $("boton").disabled = false;
+        })
+        .api_transcript(url, $("idioma").value);
+    }
+
+    function pintarResultado() {
+      var info = datos.info || {};
+      $("video").src = "https://www.youtube-nocookie.com/embed/" + datos.videoId + "?enablejsapi=1";
+      $("titulo").textContent = info.title || datos.videoId;
+      $("autor").textContent = info.author || "";
+
+      var etiquetas = [datos.languageName || datos.language];
+      if (datos.isGenerated) etiquetas.push("generados automáticamente");
+      if (datos.isTranslated) etiquetas.push("traducción automática");
+      $("etiquetas").innerHTML = etiquetas.map(function (t) { return '<span class="etiqueta">' + escapar(t) + "</span>"; }).join("");
+
+      var otros = (datos.availableLanguages || []).filter(function (l) { return l.languageCode !== datos.language; });
+      $("otros-idiomas").textContent = otros.length
+        ? "Otros idiomas disponibles: " + otros.map(function (l) { return l.name || l.languageCode; }).join(", ")
+        : "";
+
+      $("lineas").innerHTML = datos.segments.map(function (s, i) {
+        return '<div class="linea" data-i="' + i + '" data-start="' + s.start + '"><time>' + formatearTiempo(s.start) + "</time><span>" + escapar(s.text) + "</span></div>";
+      }).join("");
+      $("parrafo").textContent = datos.segments.map(function (s) { return s.text; }).join(" ");
+
+      actualizarEnlaces();
+      aplicarOpciones();
+      $("buscar").value = "";
+      $("resultado").classList.add("visible");
+    }
+
+    // Enlaces de descarga: apuntan a la propia aplicación en modo API.
+    function actualizarEnlaces() {
+      if (!datos) return;
+      var base = URL_APP + "?url=" + datos.videoId + "&lang=" + encodeURIComponent(datos.language) + "&download=1&format=";
+      $("txt").href = base + "text" + ($("tiempos").checked ? "&timestamps=1" : "");
+      $("srt").href = base + "srt";
+      $("vtt").href = base + "vtt";
+    }
+
+    function aplicarOpciones() {
+      var sinTiempo = !$("tiempos").checked;
+      Array.prototype.forEach.call($("lineas").querySelectorAll(".linea"), function (el) { el.classList.toggle("sin-tiempo", sinTiempo); });
+      $("transcripcion").classList.toggle("modo-parrafo", $("parrafos").checked);
+      actualizarEnlaces();
+    }
+    $("tiempos").addEventListener("change", aplicarOpciones);
+    $("parrafos").addEventListener("change", aplicarOpciones);
+
+    // Al pulsar una línea, el vídeo salta a ese momento.
+    $("lineas").addEventListener("click", function (e) {
+      var linea = e.target.closest(".linea");
+      if (!linea) return;
+      var inicio = Math.floor(Number(linea.dataset.start));
+      Array.prototype.forEach.call($("lineas").querySelectorAll(".activa"), function (el) { el.classList.remove("activa"); });
+      linea.classList.add("activa");
+      var ventana = $("video").contentWindow;
+      ventana.postMessage(JSON.stringify({ event: "command", func: "seekTo", args: [inicio, true] }), "*");
+      ventana.postMessage(JSON.stringify({ event: "command", func: "playVideo", args: [] }), "*");
+    });
+
+    // Búsqueda: resalta coincidencias y oculta el resto.
+    $("buscar").addEventListener("input", function (e) {
+      var q = e.target.value.trim().toLowerCase();
+      Array.prototype.forEach.call($("lineas").querySelectorAll(".linea"), function (el) {
+        var s = datos.segments[Number(el.dataset.i)];
+        var span = el.querySelector("span");
+        if (!q) { el.classList.remove("oculta"); span.innerHTML = escapar(s.text); return; }
+        var coincide = s.text.toLowerCase().indexOf(q) !== -1;
+        el.classList.toggle("oculta", !coincide);
+        if (coincide) {
+          var patron = escapar(q).replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+          span.innerHTML = escapar(s.text).replace(new RegExp(patron, "gi"), function (m) { return "<mark>" + m + "</mark>"; });
+        }
+      });
+    });
+
+    $("copiar").addEventListener("click", function () {
+      var conTiempos = $("tiempos").checked && !$("parrafos").checked;
+      var texto = conTiempos
+        ? datos.segments.map(function (s) { return "[" + formatearTiempo(s.start) + "] " + s.text; }).join("\n")
+        : datos.segments.map(function (s) { return s.text; }).join(" ");
+      navigator.clipboard.writeText(texto).then(
+        function () { avisar("Transcripción copiada al portapapeles."); },
+        function () { avisar("No se pudo copiar automáticamente; selecciona el texto y cópialo a mano.", true); }
+      );
+    });
+  </script>
+</body>
+</html>
